@@ -25,7 +25,7 @@ export default function LocationSection({ settings, setSettings, triggerConfirm,
                     <div className="flex bg-zinc-900 p-3 rounded-[2.2rem] border border-white/10 shadow-inner relative overflow-hidden max-w-2xl mx-auto w-full">
                         <button
                             onClick={() => setSettings(p => ({ ...p, location: 'ks' }))}
-                            className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${settings.location !== 'al' ? 'bg-emerald-500 text-black shadow-[0_0_50px_rgba(16,185,129,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-emerald-500/50'}`}
+                            className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${settings.location !== 'al' && settings.location !== 'mk' ? 'bg-emerald-500 text-black shadow-[0_0_50px_rgba(16,185,129,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-emerald-500/50'}`}
                         >
                             Kosovë
                         </button>
@@ -34,6 +34,12 @@ export default function LocationSection({ settings, setSettings, triggerConfirm,
                             className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${settings.location === 'al' ? 'bg-red-600 text-white shadow-[0_0_50px_rgba(220,38,38,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-red-500/50'}`}
                         >
                             Shqipëri
+                        </button>
+                        <button
+                            onClick={() => setSettings(p => ({ ...p, location: 'mk' }))}
+                            className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${settings.location === 'mk' ? 'bg-amber-400 text-black shadow-[0_0_50px_rgba(251,191,36,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-amber-400/50'}`}
+                        >
+                            Maqedoni
                         </button>
                     </div>
                 </div>

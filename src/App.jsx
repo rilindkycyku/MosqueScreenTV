@@ -3,6 +3,12 @@ import { HiCog } from "react-icons/hi";
 // Components
 import vaktetKS from './data/vaktet-e-namazit.json';
 import vaktetAL from './data/vaktet-e-namazit-al.json';
+import vaktetMKRaw from './data/vaktet-e-namazit-mk.json';
+
+// The Macedonia calendar opens with a {"_mosque": ...} metadata row that has
+// no Date. Every lookup below splits v.Date, and the today/tomorrow fallback
+// is vaktet[0], so that row would crash the screen or show as today.
+const vaktetMK = vaktetMKRaw.filter((v) => v && v.Date);
 import config from './data/config.json';
 import haditheData from './data/hadithe.json';
 import esmaulData from './data/esmaul-husna.json';
@@ -630,7 +636,9 @@ export default function App() {
 
     // Compute the active prayer dataset based on location
     const vaktet = useMemo(() => {
-        return settings.location === 'al' ? vaktetAL : vaktetKS;
+        if (settings.location === 'al') return vaktetAL;
+        if (settings.location === 'mk') return vaktetMK;
+        return vaktetKS;
     }, [settings.location]);
 
     useEffect(() => {

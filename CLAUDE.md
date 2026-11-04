@@ -86,7 +86,8 @@ public/images/             Textures
 | File | What it holds |
 |---|---|
 | `vaktet-e-namazit.json` | Kosovo prayer-time calendar: one row per day, `"Date": "1-Jan"`, times as `H:mm` strings, plus `Festat` and `Shenime` |
-| `vaktet-e-namazit-al.json` | The same for Albania; `settings.location` (`ks`/`al`) picks between them |
+| `vaktet-e-namazit-al.json` | The same for Albania; `settings.location` (`ks`/`al`/`mk`) picks between them |
+| `vaktet-e-namazit-mk.json` | The same for North Macedonia (Skopje). Copied from the Flutter app's `vaktet-e-namazit-nmkd.json`; its first row is a `{"_mosque": ...}` metadata row with no `Date`, filtered out in `App.jsx` |
 | `hadithe.json` | `{ a: [...] }` of verses and narrations: `textContent`, `reference`, `type`, `tags[]` |
 | `esmaul-husna.json` | The names, filtered at import to those with a `translations.sq` |
 | `config.json` | The factory defaults for every setting — `tvOptions`, `durations`, `iqamah`, `ramazan` |

@@ -211,8 +211,8 @@ function LocationForm({ st, patch }) {
     <>
       <Segmented
         label="Shteti / Kalendari" hint="Kalendari zyrtar vjetor."
-        value={st.location === "al" ? "al" : "ks"}
-        options={[{ value: "ks", label: "Kosovë" }, { value: "al", label: "Shqipëri" }]}
+        value={st.location === "al" || st.location === "mk" ? st.location : "ks"}
+        options={[{ value: "ks", label: "Kosovë" }, { value: "al", label: "Shqipëri" }, { value: "mk", label: "Maqedoni" }]}
         onChange={(v) => patch({ location: v })}
       />
       {st.appMode === "mosque" && (
