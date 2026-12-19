@@ -15,6 +15,7 @@ dhe merge-commit-et e PR-ve nuk kanë ngritur version.
 
 | Versioni | Data | Commit | Përshkrimi |
 | --- | --- | --- | --- |
+| 1.21.0 | 2026-12-19 | _ky commit_ | Profili i zgjedhur mbetet i lidhur: ndryshimet në `profiles.json` arrijnë vetë te TV-ja me versionin e ri, pa e zgjedhur sërish, dhe ruhet çdo gjë e ndryshuar me dorë; rifreskim edhe pa internet kur memoria kalon 90% |
 | 1.20.0 | 2026-11-04 | _ky commit_ | Kalendari i Maqedonisë (Shkup) si lokacion i tretë, në Cilësime dhe në telekomandë |
 | 1.19.4 | 2026-10-18 | _ky commit_ | Zgjedhja e një profili nuk lë më cilësime nga xhamia e mëparshme (p.sh. linku i QR-së): fillon nga vlerat fillestare, pastaj vendos profilin |
 | 1.19.3 | 2026-10-17 | _ky commit_ | Pa ringarkime të panevojshme (më parë 4 herë në ditë, që mund ta fiknin TV-në): vetëm për version të ri, memorie të ngarkuar ose pas 24 orësh kur browser-i nuk e raporton memorien |

@@ -10,7 +10,7 @@
 
 import React, { useState } from "react";
 import profiles from "../data/profiles.json";
-import { profilePatch } from "../lib/profiles";
+import { linkedProfilePatch } from "../lib/profiles";
 
 // ── Mobile field primitives ────────────────────────────────────────────────
 // Visual language mirrors the TV SettingsModal: emerald accents, rounded glass
@@ -137,11 +137,12 @@ function IdentityForm({ st, patch }) {
             style={s.input}
             value=""
             onChange={(e) => {
-              const p = profiles[e.target.value];
-              if (!p) return;
+              const k = e.target.value;
+              if (!profiles[k]) return;
               // Whole mosque: defaults first, then the profile (lib/profiles.js),
-              // so nothing from the previously picked mosque survives.
-              patch(profilePatch(p));
+              // so nothing from the previously picked mosque survives; the link
+              // lets later changes to the profile reach the TV on their own.
+              patch(linkedProfilePatch(k));
             }}
           >
             <option value="" disabled>-- Zgjidh profilin --</option>

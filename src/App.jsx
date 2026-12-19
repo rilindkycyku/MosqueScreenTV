@@ -28,6 +28,7 @@ import KeepAwake from './components/KeepAwake/KeepAwake';
 import { Analytics } from '@vercel/analytics/react';
 // Google Analytics
 import { initGA, logPageView, logEvent } from './lib/analytics';
+import { syncLinkedProfile } from './lib/profiles';
 // Remote control
 import { backupSettings } from './lib/settingsBackup';
 import { isUpdateReady } from './lib/swUpdate';
@@ -138,7 +139,7 @@ export default function App() {
             if (saved) parsed = JSON.parse(saved) || {};
         } catch (e) { parsed = {}; }
 
-        return {
+        const built = {
             ...config.tvOptions,
             customMsg: "",
             ...parsed,
@@ -155,6 +156,13 @@ export default function App() {
                 ...(parsed.iqamah || {})
             }
         };
+
+        // A screen linked to a profile picks up what changed in profiles.json
+        // since the last start, keeping anything changed by hand (lib/profiles.js).
+        const synced = syncLinkedProfile(built);
+        if (!synced) return built;
+        try { localStorage.setItem('tv_settings', JSON.stringify(synced)); } catch (e) { /* full or blocked; applied in memory anyway */ }
+        return synced;
     });
 
     const [tempSettings, setTempSettings] = useState(settings);
@@ -562,10 +570,15 @@ export default function App() {
     // few minutes before a prayer while the check believed it was 20+ away.
     const reloadGateRef = useRef({ infoTani, displayMode, showSettings });
     reloadGateRef.current = { infoTani, displayMode, showSettings };
-    const canReloadNow = useCallback((nearPrayerMin) => {
+    // allowOffline: only for a heap that is about to run out. Offline the page
+    // comes back from the service worker's precache, so a reload is safe as long
+    // as a worker controls the page; without one it would load the browser's
+    // error page, which is why that case still waits for the network.
+    const canReloadNow = useCallback((nearPrayerMin, allowOffline = false) => {
         const { infoTani: info, showSettings: open } = reloadGateRef.current;
         const isNearPrayer = info && info.mbetur < nearPrayerMin;
-        return !isNearPrayer && !info?.isSilenceMode && !open && navigator.onLine;
+        const offlineOk = allowOffline && !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+        return !isNearPrayer && !info?.isSilenceMode && !open && (navigator.onLine || offlineOk);
     }, []);
 
     // --- MAINTENANCE & STABILITY: Smart Reload (only when it is needed) ---
@@ -585,6 +598,7 @@ export default function App() {
     useEffect(() => {
         const startedAt = Date.now();
         const HEAP_LIMIT_SHARE = 0.75;
+        const HEAP_CRITICAL_SHARE = 0.9;
         const NO_MEMORY_INFO_MAX_AGE_MS = 24 * 60 * 60 * 1000;
         const nextBoundary = () => {
             const d = new Date();
@@ -598,13 +612,22 @@ export default function App() {
         };
         let due = nextBoundary();
         let wanted = false;
+        // Past 90% the tab is close to being killed, and a killed tab lets the
+        // TV fall asleep. That is checked every minute, not only at the 6-hour
+        // boundary, and it may reload offline (see canReloadNow): a screen
+        // whose wifi died weeks ago would otherwise never get a fresh heap.
+        const heapCritical = () => {
+            const mem = performance && performance.memory;
+            return !!(mem && mem.jsHeapSizeLimit > 0 && mem.usedJSHeapSize / mem.jsHeapSizeLimit > HEAP_CRITICAL_SHARE);
+        };
         const id = setInterval(() => {
             if (!wanted && Date.now() >= due) {
                 wanted = needsFreshPage();
                 due = nextBoundary();
             }
-            if (!wanted && !isUpdateReady()) return;
-            if (reloadGateRef.current.displayMode === 'hadith' && canReloadNow(20)) window.location.reload();
+            const critical = heapCritical();
+            if (!wanted && !critical && !isUpdateReady()) return;
+            if (reloadGateRef.current.displayMode === 'hadith' && canReloadNow(20, critical)) window.location.reload();
         }, 60000);
         return () => clearInterval(id);
     }, [canReloadNow]);

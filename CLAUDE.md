@@ -125,6 +125,14 @@ show exactly what a screen with internet shows.
 resets every mosque-specific key to its default and lays the profile over that (`lib/profiles.js`,
 shared by the TV panel and the phone remote), so nothing from the previous mosque survives.
 
+A pick also **links** the screen to the profile: `linkedProfilePatch(id)` stores `profileId` and
+`profileBase` (what the profile gave then, as a JSON *string* so the remote's deep merge replaces it).
+On every start `syncLinkedProfile()` in the `useState` initializer does a three-way merge per key —
+a value nobody touched follows the profile, a value changed by hand stays. That is how an edit to
+`profiles.json` reaches deployed screens without anyone re-picking: release → hourly SW check →
+safe reload → sync. No fetch is involved. A profile removed from the file leaves its screens as they
+are; a factory reset drops the link.
+
 Patches from the phone remote go through a **deep merge** — plain objects merge recursively,
 everything else is replaced — so changing one key inside `durations`, `iqamah` or `ramazan` doesn't
 wipe its siblings. Use it; a shallow spread is a bug here.
@@ -147,6 +155,9 @@ The app watches itself and reloads when it can do so unnoticed:
   timing degrades for ~15 s. Every reload drops the Screen Wake Lock for a moment, and on an
   Android TV whose screen-off timeout expired days ago that moment can be enough to send it to
   sleep, so never add a blind periodic reload back.
+- One exception to the online gate: a heap past **90%** is checked every minute and may reload
+  offline, but only while a service worker controls the page (it serves the precached page; without
+  one the reload would land on the browser's error page).
 - **Both are gated on `!isNearPrayer` and `navigator.onLine`** and only fire while the screen is in
   its idle rotation, never during a countdown and never while settings are open. A reload during the
   minute before Sabah is the one thing this must never do.

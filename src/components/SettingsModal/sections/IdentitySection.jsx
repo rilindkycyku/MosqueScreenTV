@@ -1,7 +1,7 @@
 import { HiIdentification, HiCheckCircle } from "react-icons/hi";
 import { SectionHeader, InputField } from "./shared";
 import profiles from "../../../data/profiles.json";
-import { profilePatch } from "../../../lib/profiles";
+import { linkedProfilePatch } from "../../../lib/profiles";
 
 export default function IdentitySection({ settings, setSettings, triggerConfirm, onReset }) {
     return (
@@ -28,10 +28,11 @@ export default function IdentitySection({ settings, setSettings, triggerConfirm,
                                 <select 
                                     className="w-full bg-zinc-900 border-2 border-white/10 rounded-[1.5rem] p-5 text-2xl font-bold text-white outline-none focus:border-emerald-500/50 appearance-none transition-all cursor-pointer shadow-inner"
                                     onChange={(e) => {
-                                        const profile = profiles[e.target.value];
-                                        if (profile) {
-                                            // Whole mosque: defaults first, then the profile (lib/profiles.js).
-                                            setSettings(p => ({ ...p, ...profilePatch(profile) }));
+                                        const key = e.target.value;
+                                        if (profiles[key]) {
+                                            // Whole mosque: defaults first, then the profile, and a link
+                                            // so later changes to the profile arrive on their own (lib/profiles.js).
+                                            setSettings(p => ({ ...p, ...linkedProfilePatch(key) }));
                                         }
                                     }}
                                     defaultValue=""
