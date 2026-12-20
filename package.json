@@ -25,6 +25,7 @@
         "sharp": "^0.34.5"
     },
     "devDependencies": {
+        "@sentry/vite-plugin": "^11.28.0",
         "@types/react": "^18.2.43",
         "@types/react-dom": "^18.2.17",
         "@vitejs/plugin-legacy": "^5.4.3",

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import legacy from '@vitejs/plugin-legacy'
 import { readFileSync } from 'node:fs'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
 
 // package.json is the single source of truth for the version; it gets injected
 // as __APP_VERSION__ and shown in the settings footer (src/lib/version.js).
@@ -41,6 +42,9 @@ export default defineConfig(async () => {
       injectRegister: false,
       includeAssets: ['favicon.png', 'logo.png', 'og-image.png', 'silent.mp4', 'keepalive.mp4'],
       workbox: {
+        // The Sentry plugin turns build source maps on; without this the
+        // service worker would ship public sw.js.map / workbox-*.js.map.
+        sourcemap: false,
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
@@ -112,6 +116,19 @@ export default defineConfig(async () => {
           }
         ]
       }
+    }),
+    // Last, as the plugin's docs require. Uploads source maps so production
+    // stack traces in Sentry show App.jsx:649 instead of minified names.
+    // With SENTRY_AUTH_TOKEN set (Vercel env var, never committed) it emits
+    // hidden source maps, uploads them and deletes them from dist/, so they
+    // are never served. Without the token (local builds) it does nothing.
+    // The release must match the one in src/instrument.js.
+    sentryVitePlugin({
+      org: 'rilind-kycyku',
+      project: 'mosque-screen-tv',
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      release: { name: `mosque-screen-tv@${pkg.version}` },
+      telemetry: false,
     })
   ],
   server: {

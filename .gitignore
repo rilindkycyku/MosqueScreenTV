@@ -111,3 +111,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Sentry build-plugin token (secret)
+.env.sentry-build-plugin
