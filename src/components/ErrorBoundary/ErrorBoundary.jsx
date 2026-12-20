@@ -1,4 +1,5 @@
 import React from 'react';
+import { logError } from '../../lib/analytics';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -13,6 +14,11 @@ class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    // The nearest component in React's stack says which box broke
+    // ("ActivityBox", "Header"), which the JS stack alone often does not.
+    const componentStack = (errorInfo && errorInfo.componentStack) || '';
+    const component = (componentStack.trim().split('\n')[0] || '').trim().replace(/^at\s+/, '').split(' ')[0];
+    logError(error, { source: 'error_boundary', component });
     this.setState(prev => ({ errorCount: prev.errorCount + 1 }));
 
     // Auto-recovery: shorter delay on first errors, longer after repeated failures

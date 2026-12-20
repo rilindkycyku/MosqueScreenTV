@@ -24,6 +24,8 @@
 // params an event from last night's power cut would look like it happened at
 // breakfast. Segment on them if the arrival time matters to a report.
 
+import { APP_VERSION } from './version';
+
 const GA_ID = 'G-76Y1SQYZC1';
 
 // This app is an appliance the mosque installs on its own TV, not a website
@@ -265,7 +267,77 @@ const installLifecycleHooks = () => {
         track('pwa_install', { display_mode: displayMode() });
     });
 
+    // Uncaught errors outside React (timers, event handlers, async code).
+    // Resource load failures (an <img> 404) do not bubble to window without
+    // a capture listener, so this only sees real script errors.
+    window.addEventListener('error', (event) => {
+        if (!event) return;
+        logError(event.error || event.message, { source: 'window_error' });
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+        logError(event && event.reason, { source: 'unhandled_rejection' });
+    });
+
     startHeartbeat();
+};
+
+// ─── Error reporting (Crashlytics does not exist for the web) ───────────────
+// Errors go out as GA4's recommended `exception` event, through track(), so a
+// TV that crashes while offline still reports it once it reconnects. GA4
+// truncates parameter values at 100 characters, hence the slicing.
+//
+// A screen runs 24/7, and an error inside a 1-second interval would otherwise
+// send 3,600 identical events an hour: the same error is sent once per
+// ERROR_REPEAT_MS, and at most ERROR_HOURLY_LIMIT errors go out per hour.
+const ERROR_REPEAT_MS = 30 * 60 * 1000;
+const ERROR_HOURLY_LIMIT = 20;
+// Noise that says nothing about the app: cross-origin scripts hide their
+// message as "Script error.", and ResizeObserver loop warnings are harmless.
+const IGNORED_ERRORS = [/^Script error\.?$/i, /ResizeObserver loop/i];
+
+const errorLastSent = new Map();
+let errorWindowStart = Date.now();
+let errorWindowCount = 0;
+
+const firstStackFrame = (stack) => {
+    if (!stack) return '';
+    const line = String(stack).split('\n').map((l) => l.trim())
+        .find((l) => l.startsWith('at ') || l.includes('@'));
+    if (!line) return '';
+    // Drop the origin so the 100 characters go to file:line:column.
+    return line.replace(/https?:\/\/[^/\s)]+/g, '').slice(0, 100);
+};
+
+export const logError = (error, { source = 'manual', fatal = false, component = '' } = {}) => {
+    try {
+        const name = (error && error.name) || 'Error';
+        const message = error && error.message !== undefined ? error.message : String(error);
+        if (IGNORED_ERRORS.some((re) => re.test(message))) return;
+
+        const description = `${name}: ${message}`.slice(0, 100);
+        const now = Date.now();
+        const key = `${source}|${description}`;
+        if (now - (errorLastSent.get(key) || 0) < ERROR_REPEAT_MS) return;
+        if (now - errorWindowStart > 60 * 60 * 1000) {
+            errorWindowStart = now;
+            errorWindowCount = 0;
+        }
+        if (errorWindowCount >= ERROR_HOURLY_LIMIT) return;
+        errorLastSent.set(key, now);
+        errorWindowCount += 1;
+
+        track('exception', {
+            description,
+            fatal,
+            error_source: source,
+            error_stack: firstStackFrame(error && error.stack),
+            error_component: String(component).slice(0, 100),
+            app_version: APP_VERSION,
+            uptime_minutes: Math.round((now - bootedAt) / 60000),
+        });
+    } catch (e) {
+        // Reporting an error must never throw one.
+    }
 };
 
 export const initGA = () => {
