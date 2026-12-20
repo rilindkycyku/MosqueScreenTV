@@ -27,12 +27,14 @@
 const GA_ID = 'G-76Y1SQYZC1';
 
 // This app is an appliance the mosque installs on its own TV, not a website
-// with visitors, but analytics still starts denied so nothing is assumed.
-// While it is denied GA only sends cookieless pings — no cookies, no stable
-// client id, so users/sessions in the GA reports stay modelled and thin, and
-// nothing is written to localStorage here either. Set this to true (or ship a
-// consent UI that writes `cookie-consent`) to get real session numbers.
-const CONSENT_DEFAULT_GRANTED = false;
+// with visitors, so analytics starts granted. While it was denied GA only got
+// cookieless pings, which GA4 keeps out of every report (Realtime included)
+// unless the property is big enough for behavioural modelling — this one never
+// is, so the property showed "No data received" even with screens running
+// daily. Granted, each TV keeps one `_ga` client id, so "Active users" is
+// roughly the number of screens. A stored `cookie-consent` of
+// { accepted: false } still turns it off on a device.
+const CONSENT_DEFAULT_GRANTED = true;
 
 const QUEUE_KEY = 'ga-offline-queue';
 const QUEUE_LIMIT = 200;
