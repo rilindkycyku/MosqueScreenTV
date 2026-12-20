@@ -28,6 +28,7 @@ import KeepAwake from './components/KeepAwake/KeepAwake';
 import { Analytics } from '@vercel/analytics/react';
 // Google Analytics
 import { initGA, logPageView, logEvent } from './lib/analytics';
+import { reportAndReload } from './instrument';
 import { syncLinkedProfile } from './lib/profiles';
 // Remote control
 import { backupSettings } from './lib/settingsBackup';
@@ -627,7 +628,12 @@ export default function App() {
             }
             const critical = heapCritical();
             if (!wanted && !critical && !isUpdateReady()) return;
-            if (reloadGateRef.current.displayMode === 'hadith' && canReloadNow(20, critical)) window.location.reload();
+            if (reloadGateRef.current.displayMode === 'hadith' && canReloadNow(20, critical)) {
+                // Only the near-out-of-memory reload is worth a report; the
+                // 6-hourly fresh page and an app update are routine.
+                if (critical) reportAndReload('memorie_kritike');
+                else window.location.reload();
+            }
         }, 60000);
         return () => clearInterval(id);
     }, [canReloadNow]);
@@ -646,7 +652,7 @@ export default function App() {
                 const fps = Math.round((frames * 1000) / (time - lastTime));
                 if (fps < 25 && !reloadGateRef.current.showSettings && document.visibilityState === 'visible') { // If bogged down below 25FPS
                     warningTicks++;
-                    if (warningTicks > 15 && canReloadNow(12)) window.location.reload(); // 15 consecutive seconds of lag
+                    if (warningTicks > 15 && canReloadNow(12)) reportAndReload('ngecje_fps', { fps, lag_seconds: warningTicks }); // 15 consecutive seconds of lag
                 } else { warningTicks = 0; }
                 frames = 0;
                 lastTime = time;

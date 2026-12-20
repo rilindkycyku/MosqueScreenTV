@@ -1,4 +1,5 @@
 import React from 'react';
+import * as Sentry from '@sentry/react';
 import { logError } from '../../lib/analytics';
 
 class ErrorBoundary extends React.Component {
@@ -19,6 +20,11 @@ class ErrorBoundary extends React.Component {
     const componentStack = (errorInfo && errorInfo.componentStack) || '';
     const component = (componentStack.trim().split('\n')[0] || '').trim().replace(/^at\s+/, '').split(' ')[0];
     logError(error, { source: 'error_boundary', component });
+    Sentry.withScope((scope) => {
+      scope.setTag('component', component || 'unknown');
+      scope.setContext('react', { componentStack });
+      Sentry.captureException(error);
+    });
     this.setState(prev => ({ errorCount: prev.errorCount + 1 }));
 
     // Auto-recovery: shorter delay on first errors, longer after repeated failures
