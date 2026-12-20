@@ -72,7 +72,7 @@ Për të hapur panelin e kontrollit direkt në TV:
 
 Nga paneli mund të ndryshoni:
 - Emrin, adresën dhe imamin e xhamisë.
-- Shtetin/kalendarin dhe kohët manuale të namazeve dhe Ikametit.
+- Shtetin/kalendarin dhe kohët manuale të namazeve dhe Ikametit — ose **orarin e vetë xhamisë**: CSV-ja e eksportuar nga MyMosq ngarkohet nga telefoni (Remote → Cilësimet → Vaktet) dhe TV-ja e shfaq si "Orari Im".
 - Mënyrën e përdorimit (Xhami/Shtëpi), vërejtjen e heshtjes dhe QR Kodin.
 - Kohëzgjatjen e ciklove (Sa gjatë të qëndrojë Hadithi, QR Kodi, etj).
 - **Modulin e Ramazanit:** Aktivizimi i emërtimit Syfyr/Iftar, kohës së Teravisë dhe Namazit të Natës.

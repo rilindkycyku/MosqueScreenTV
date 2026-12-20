@@ -1,7 +1,17 @@
 import { HiGlobeAlt, HiClock, HiExclamation } from "react-icons/hi";
 import { SectionHeader, TimePicker, NumberInput } from "./shared";
 
-export default function LocationSection({ settings, setSettings, triggerConfirm, onReset }) {
+const formatData = (ms) => {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
+};
+
+export default function LocationSection({ settings, setSettings, triggerConfirm, onReset, customVaktetInfo }) {
+    // 'custom' only counts as picked while a calendar is stored; without one
+    // App.jsx shows Kosovo, so Kosovo is what lights up.
+    const isCustom = settings.location === 'custom' && !!customVaktetInfo;
+    const isKs = !isCustom && settings.location !== 'al' && settings.location !== 'mk';
     return (
         <div className="space-y-16 animate-in fade-in slide-in-from-bottom-10 duration-1000">
             <SectionHeader
@@ -25,7 +35,7 @@ export default function LocationSection({ settings, setSettings, triggerConfirm,
                     <div className="flex bg-zinc-900 p-3 rounded-[2.2rem] border border-white/10 shadow-inner relative overflow-hidden max-w-2xl mx-auto w-full">
                         <button
                             onClick={() => setSettings(p => ({ ...p, location: 'ks' }))}
-                            className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${settings.location !== 'al' && settings.location !== 'mk' ? 'bg-emerald-500 text-black shadow-[0_0_50px_rgba(16,185,129,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-emerald-500/50'}`}
+                            className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${isKs ? 'bg-emerald-500 text-black shadow-[0_0_50px_rgba(16,185,129,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-emerald-500/50'}`}
                         >
                             Kosovë
                         </button>
@@ -41,7 +51,20 @@ export default function LocationSection({ settings, setSettings, triggerConfirm,
                         >
                             Maqedoni
                         </button>
+                        {customVaktetInfo && (
+                            <button
+                                onClick={() => setSettings(p => ({ ...p, location: 'custom' }))}
+                                className={`flex-1 py-8 rounded-[1.8rem] font-black text-2xl uppercase tracking-widest transition-all duration-500 relative z-10 ${isCustom ? 'bg-sky-400 text-black shadow-[0_0_50px_rgba(56,189,248,0.3)] scale-[1.02]' : 'text-zinc-600 hover:text-sky-400/50'}`}
+                            >
+                                Orari Im
+                            </button>
+                        )}
                     </div>
+                    <p className="text-xl text-zinc-500 text-center font-medium">
+                        {customVaktetInfo
+                            ? <>Orari i ngarkuar: <span className="text-sky-300 font-bold">{customVaktetInfo.name || 'pa emër'}</span> · {customVaktetInfo.realDays} ditë · {formatData(customVaktetInfo.savedAt)}{customVaktetInfo.filledDays > 0 ? ` · ${customVaktetInfo.filledDays} ${customVaktetInfo.filledDays === 1 ? 'ditë e plotësuar' : 'ditë të plotësuara'}` : ''}</>
+                            : 'Orar i xhamisë suaj (CSV nga MyMosq): ngarkojeni nga telefoni → Remote → Cilësimet → Vaktet.'}
+                    </p>
                 </div>
 
                 {/* 2. Manual Time Overrides (Mosque Mode Only) */}

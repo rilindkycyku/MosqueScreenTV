@@ -19,6 +19,7 @@ import { APP_VERSION } from "../../lib/version";
  */
 export default function SettingsModal({
     show,
+    customVaktetInfo,
     onClose,
     activeTab,
     setActiveTab,
@@ -161,7 +162,7 @@ export default function SettingsModal({
                     <div className="animate-slide-up">
                         {activeTab === 'identity'  && <IdentitySection  settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('identity')} />}
                         {activeTab === 'display'   && <DisplaySection   settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('display')} />}
-                        {activeTab === 'location'  && <LocationSection  settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('location')} />}
+                        {activeTab === 'location'  && <LocationSection  settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('location')} customVaktetInfo={customVaktetInfo} />}
                         {activeTab === 'durations' && <DurationsSection settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('durations')} />}
                         {activeTab === 'ramazan'   && <RamazanSection   settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('ramazan')} />}
                         {activeTab === 'message'   && <MessageSection   settings={tempSettings} setSettings={setTempSettings} triggerConfirm={triggerConfirm} onReset={() => resetCategory('message')} />}

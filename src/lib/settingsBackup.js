@@ -23,7 +23,8 @@
 // TV with little free space, "best-effort" storage is what the browser evicts
 // first, and eviction wipes the origin the same way.
 
-const KEYS = ["tv_settings", "mosque_remote_passcode_hash", "mosque_room_guid"];
+// tv_custom_vaktet: the calendar uploaded from the phone (lib/customVaktet.js).
+const KEYS = ["tv_settings", "mosque_remote_passcode_hash", "mosque_room_guid", "tv_custom_vaktet"];
 const SAVED_AT_KEY = "tv_backup_savedAt";
 const DB_NAME = "mosquetv-backup";
 const STORE = "kv";

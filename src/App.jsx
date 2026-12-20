@@ -32,6 +32,7 @@ import { reportAndReload } from './instrument';
 import { syncLinkedProfile } from './lib/profiles';
 // Remote control
 import { backupSettings } from './lib/settingsBackup';
+import { normalizeCustomVaktet, loadCustomVaktet, saveCustomVaktet, clearCustomVaktet, summarizeCustomVaktet } from './lib/customVaktet';
 import { isUpdateReady } from './lib/swUpdate';
 import { useMosqueRemote } from './remote/useMosqueRemote';
 
@@ -166,6 +167,11 @@ export default function App() {
         return synced;
     });
 
+    // The mosque's own calendar uploaded from the phone (lib/customVaktet.js),
+    // used while settings.location === 'custom'.
+    const [customVaktet, setCustomVaktet] = useState(loadCustomVaktet);
+    const customVaktetInfo = useMemo(() => summarizeCustomVaktet(customVaktet), [customVaktet]);
+
     const [tempSettings, setTempSettings] = useState(settings);
     const [displayMode, setDisplayMode] = useState('hadith');
     const [showSettings, setShowSettings] = useState(false);
@@ -248,6 +254,45 @@ export default function App() {
                     setTimeout(updateNextPrayer, 0);
                 }
                 break;
+            case 'SET_CUSTOM_VAKTET': {
+                // The phone converted a MyMosq CSV and sent the rows. Normalize
+                // here as well: what arrives over the remote is untrusted, and
+                // one bad row would crash the schedule (lib/customVaktet.js).
+                const reply = (p) => sendToRemoteRef.current?.({ type: 'CUSTOM_VAKTET_RESULT', payload: p });
+                let cv;
+                try { cv = normalizeCustomVaktet(cmd.payload); }
+                catch (e) { reply({ ok: false, error: e.message }); break; }
+                if (!saveCustomVaktet(cv)) {
+                    reply({ ok: false, error: 'TV-ja nuk e ruajti dot orarin (memoria e shfletuesit është plot ose e bllokuar).' });
+                    break;
+                }
+                setCustomVaktet(cv);
+                const updated = { ...settings, location: 'custom' };
+                setSettings(updated);
+                setTempSettings(updated);
+                localStorage.setItem('tv_settings', JSON.stringify(updated));
+                // settings may not change (re-upload while already 'custom'),
+                // so the power-cut copy is not left to the settings effect.
+                backupSettings();
+                setTimeout(updateNextPrayer, 0);
+                logEvent('Settings', 'Custom Schedule Upload');
+                reply({ ok: true, ...summarizeCustomVaktet(cv), skipped: cv.skipped });
+                break;
+            }
+            case 'CLEAR_CUSTOM_VAKTET': {
+                clearCustomVaktet();
+                setCustomVaktet(null);
+                if (settings.location === 'custom') {
+                    const updated = { ...settings, location: config.tvOptions.location };
+                    setSettings(updated);
+                    setTempSettings(updated);
+                    localStorage.setItem('tv_settings', JSON.stringify(updated));
+                    setTimeout(updateNextPrayer, 0);
+                }
+                backupSettings();
+                sendToRemoteRef.current?.({ type: 'CUSTOM_VAKTET_RESULT', payload: { ok: true, cleared: true } });
+                break;
+            }
             case 'SETTINGS_RESET':
                 // Phone tapped a per-section reset — reuse the TV's own logic so
                 // defaults stay in one place. A re-broadcast keeps the phone synced.
@@ -288,11 +333,13 @@ export default function App() {
                 type: 'STATE_SYNC',
                 payload: {
                     isNightDimmed,
-                    silenceBoosted: silenceBoostUntil != null && Date.now() < silenceBoostUntil
+                    silenceBoosted: silenceBoostUntil != null && Date.now() < silenceBoostUntil,
+                    // Summary only — the rows stay on the TV.
+                    customVaktet: customVaktetInfo
                 }
             });
         }
-    }, [isNightDimmed, silenceBoostUntil, connected, sendToRemote]);
+    }, [isNightDimmed, silenceBoostUntil, customVaktetInfo, connected, sendToRemote]);
 
     // Initialize Google Analytics
     useEffect(() => {
@@ -486,6 +533,9 @@ export default function App() {
             appMode: config.tvOptions.appMode,
             iqamah: { ...config.tvOptions.iqamah }
         };
+        // Factory means factory: the uploaded calendar goes too.
+        clearCustomVaktet();
+        setCustomVaktet(null);
         setSettings(defaults);
         setTempSettings(defaults);
         localStorage.setItem('tv_settings', JSON.stringify(defaults));
@@ -664,11 +714,14 @@ export default function App() {
     }, [canReloadNow]);
 
     // Compute the active prayer dataset based on location
+    // 'custom' without an uploaded calendar (cleared, or a profile/patch that
+    // says 'custom' on a screen that never got one) falls back to Kosovo.
     const vaktet = useMemo(() => {
+        if (settings.location === 'custom' && customVaktet) return customVaktet.rows;
         if (settings.location === 'al') return vaktetAL;
         if (settings.location === 'mk') return vaktetMK;
         return vaktetKS;
-    }, [settings.location]);
+    }, [settings.location, customVaktet]);
 
     useEffect(() => {
         if (!Array.isArray(vaktet) || vaktet.length === 0) return;
@@ -676,16 +729,30 @@ export default function App() {
             const sot = new Date();
             const dite = sot.getDate();
             const muajiSot = sot.toLocaleString("en", { month: "short" });
-            const rreshti = vaktet.find((v) => {
+            const gjej = (dd) => vaktet.find((v) => {
                 const [d, m] = v.Date.split("-");
-                return Number(d) === dite && m === muajiSot;
-            }) ?? vaktet[0];
+                return Number(d) === dd && m === muajiSot;
+            });
+            // The bundled calendars have no 29 Feb, and a missing day used to
+            // fall through to vaktet[0] — 1 January's times on a leap day.
+            // 28 Feb is a minute off; 1 January is hours off.
+            const rreshti = gjej(dite)
+                ?? (dite === 29 && muajiSot === 'Feb' ? gjej(28) : undefined)
+                ?? vaktet[0];
 
             // Update state ONLY if data has actually changed (prevents unnecessary re-renders)
             setVaktiSot(prev => {
-                const isSame = prev && 
-                    prev.Date === rreshti.Date && 
-                    prev.Sabahu === rreshti.Sabahu && 
+                // Every time is compared: a newly uploaded calendar can share
+                // today's Sabahu with the old one and differ everywhere else.
+                const isSame = prev &&
+                    prev.Date === rreshti.Date &&
+                    prev.Imsaku === rreshti.Imsaku &&
+                    prev.Sabahu === rreshti.Sabahu &&
+                    prev.Lindja === rreshti.Lindja &&
+                    prev.Dreka === rreshti.Dreka &&
+                    prev.Ikindia === rreshti.Ikindia &&
+                    prev.Akshami === rreshti.Akshami &&
+                    prev.Jacia === rreshti.Jacia &&
                     prev.Festat === rreshti.Festat &&
                     prev.Shenime === rreshti.Shenime;
                 
@@ -728,7 +795,11 @@ export default function App() {
             return (isR && settings.appMode !== 'home' && settings.ramazan?.namazNate?.active) ? (settings.ramazan?.namazNate?.koha || "00:30") : null;
         }
         return vaktiSot?.[name] ?? null;
-    }, [vaktiSot?.Date, settings.manualDreka, settings.manualXhuma1, settings.manualXhuma2, settings.ramazan?.active, settings.ramazan?.kohaTeravise, settings.ramazan?.namazNate?.active, settings.ramazan?.namazNate?.koha, settings.appMode, settings.durations?.sabahuOffset]);
+    // The whole row, not its Date: a calendar switched on the same day (Kosovo →
+    // Albania, or an upload from the phone) keeps the Date and changes the times,
+    // and keyed on Date this kept showing the old times until midnight.
+    // setVaktiSot keeps the same object when nothing changed, so this is no busier.
+    }, [vaktiSot, settings.manualDreka, settings.manualXhuma1, settings.manualXhuma2, settings.ramazan?.active, settings.ramazan?.kohaTeravise, settings.ramazan?.namazNate?.active, settings.ramazan?.namazNate?.koha, settings.appMode, settings.durations?.sabahuOffset]);
 
     const updateNextPrayer = useCallback(() => {
         // Optimization: Don't run expensive calculations if page is hidden
@@ -1050,6 +1121,7 @@ export default function App() {
                     connected={connected}
                     remoteName={remoteName}
                     rotateRoom={rotateRoom}
+                    customVaktetInfo={customVaktetInfo}
                 />
 
                 <ConfirmDialog

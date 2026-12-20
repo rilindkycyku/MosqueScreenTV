@@ -96,6 +96,7 @@ export default function RemotePage() {
   const [loading, setLoading]             = useState(false);
   const [settings, setSettings]           = useState(null); // synced from TV
   const [appState, setAppState]           = useState({}); // live app state
+  const [customResult, setCustomResult]   = useState(null); // TV's answer to SET/CLEAR_CUSTOM_VAKTET
   const [view, setView]                   = useState("controls"); // controls | settings
 
   const peerRef     = useRef(null);
@@ -118,6 +119,17 @@ export default function RemotePage() {
     if (connRef.current?.open) {
       connRef.current.send({ type: "SETTINGS_RESET", payload: { category } });
     }
+  }, []);
+
+  // The uploaded calendar (~60 KB). It relies on PeerJS's default "binary"
+  // serialization, which splits anything over 16 300 bytes into chunks and
+  // reassembles them on the TV; the "json" serialization would refuse it
+  // ("Message too big for JSON channel"). Keep peer.connect() on the default.
+  // Returns false when there is no open connection or the send threw.
+  const sendCustom = useCallback((cmd) => {
+    setCustomResult(null);
+    if (!connRef.current?.open) return false;
+    try { connRef.current.send(cmd); return true; } catch { return false; }
   }, []);
 
   // Wire a fresh DataConnection's handlers. `firstAttempt` controls whether a
@@ -184,6 +196,11 @@ export default function RemotePage() {
 
       if (data.type === "STATE_SYNC") {
         setAppState(data.payload || {});
+        return;
+      }
+
+      if (data.type === "CUSTOM_VAKTET_RESULT") {
+        setCustomResult({ ...(data.payload || {}), at: Date.now() });
         return;
       }
 
@@ -459,7 +476,8 @@ export default function RemotePage() {
 
             {view === "settings" && (
               settings
-                ? <RemoteSettings settings={settings} patch={patch} sendReset={sendReset} />
+                ? <RemoteSettings settings={settings} patch={patch} sendReset={sendReset}
+                    custom={{ info: appState.customVaktet || null, result: customResult, send: sendCustom }} />
                 : <div style={s.center}><div style={s.spinner} /><div style={s.centerText}>Duke marrë cilësimet…</div></div>
             )}
           </div>

@@ -88,7 +88,7 @@ public/images/             Textures
 | File | What it holds |
 |---|---|
 | `vaktet-e-namazit.json` | Kosovo prayer-time calendar: one row per day, `"Date": "1-Jan"`, times as `H:mm` strings, plus `Festat` and `Shenime` |
-| `vaktet-e-namazit-al.json` | The same for Albania; `settings.location` (`ks`/`al`/`mk`) picks between them |
+| `vaktet-e-namazit-al.json` | The same for Albania; `settings.location` (`ks`/`al`/`mk`/`custom`) picks between them |
 | `vaktet-e-namazit-mk.json` | The same for North Macedonia (Skopje). Copied from the Flutter app's `vaktet-e-namazit-nmkd.json`; its first row is a `{"_mosque": ...}` metadata row with no `Date`, filtered out in `App.jsx` |
 | `hadithe.json` | `{ a: [...] }` of verses and narrations: `textContent`, `reference`, `type`, `tags[]` |
 | `esmaul-husna.json` | The names, filtered at import to those with a `translations.sq` |
@@ -97,6 +97,16 @@ public/images/             Textures
 
 Prayer times are **data, not a calculation** — the calendars are authored elsewhere and shipped.
 Updating them is a patch release, not a feature.
+
+**The fourth calendar is the mosque's own, uploaded from the phone.** `location: 'custom'` reads
+rows from `localStorage` key `tv_custom_vaktet` (`lib/customVaktet.js`), not from tv_settings, so
+the ~60 KB of times does not ride along every SETTINGS_SYNC; it is in `settingsBackup.js`'s KEYS.
+The phone converts the MyMosq CSV itself (`lib/mymosqConverter.js`, a hand-kept copy of the
+KohetENamazitWatchOS web/Dart converters — Sabahu = Imsaku + 20) and sends `SET_CUSTOM_VAKTET`.
+The TV runs `normalizeCustomVaktet()` on what arrives *and* on what it reads back: it rejects bad
+rows, fills every day of the year (29 Feb included, from the nearest earlier day — App.jsx falls
+back to the first row when today is missing) and takes Festat/Shenime from the Kosovo calendar.
+`'custom'` with nothing stored falls back to Kosovo. Factory reset deletes the upload.
 
 **`hadithe.json` originates upstream, not here.** It is written by the `KohetENamazitWatchOS`
 repository's `tools/build_hadithe.py` via `--tv-out ../MosqueScreenTV/src/data/hadithe.json`. The
@@ -200,7 +210,12 @@ peer-to-peer, which is what lets the whole thing live on a static host.
 - Auth is a short-lived rotating token (5 min) **or** a passcode. The raw passcode is never stored —
   only its SHA-256 hash, with a pure-JS fallback because `crypto.subtle` doesn't exist over plain
   HTTP on a local network.
-- Messages are a small typed set (`AUTH`, `AUTH_OK`, `AUTH_FAIL`, settings patches, `RELOAD_PAGE`).
+- Messages are a small typed set (`AUTH`, `AUTH_OK`, `AUTH_FAIL`, settings patches, `RELOAD_PAGE`,
+  `SET_CUSTOM_VAKTET` / `CLEAR_CUSTOM_VAKTET` → `CUSTOM_VAKTET_RESULT`; the stored calendar's summary
+  rides in `STATE_SYNC.customVaktet`). An older TV ignores a type it doesn't know, so the phone
+  times out its wait for `CUSTOM_VAKTET_RESULT` rather than hang.
+- Keep PeerJS on its default `binary` serialization: it chunks messages over 16 300 bytes, which the
+  ~45 KB calendar needs. The `json` serialization refuses anything that size.
   Adding one means handling it on both sides and keeping older builds tolerant of what they don't
   know.
 
