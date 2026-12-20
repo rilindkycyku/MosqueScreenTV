@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { reportWakeLockRefused } from '../../lib/screenHealth';
 
 /*
  * Keeps the TV from going to sleep — without putting a media player on screen.
@@ -143,10 +144,11 @@ function useScreenWakeLock(onHeldChange, onRefusedChange) {
                     callbacksRef.current.onHeldChange(false);
                     if (isVisible()) retryIn(250);
                 });
-            }, () => {
+            }, (err) => {
                 pending = false;
                 if (!isActive || !isVisible()) return;
                 refusals += 1;
+                if (refusals === 2) reportWakeLockRefused(err);
                 if (refusals >= 2) callbacksRef.current.onRefusedChange(true);
                 retryIn(10000);
             });
