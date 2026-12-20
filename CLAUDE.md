@@ -19,7 +19,7 @@ Three things shape every decision here, and they are not the usual web-app assum
    locally. Settings live in `localStorage`. The PWA precaches everything, including the scenery
    images and the keepalive video, so a screen with dead wifi keeps working exactly as before.
 
-The only network traffic is optional analytics and the PeerJS broker used for *signaling only* by
+The only network traffic is monitoring (Google Analytics and Sentry, see section 9) and the PeerJS broker used for *signaling only* by
 the phone remote. **Never introduce a backend** and never make the display depend on a fetch.
 
 Everything user-facing is **Albanian**. Deployed as a static SPA (`vercel.json` rewrites every
@@ -63,7 +63,8 @@ config has broken.
 src/
   App.jsx                  ~1100 lines: settings, the prayer-time computation, the display cycle,
                            the self-healing timers. The heart of the app.
-  main.jsx
+  main.jsx                 imports instrument.js first; starts screenHealth on the TV only
+  instrument.js            Sentry.init + reportAndReload() (section 9)
   index.css                Tailwind entry + global styles
   components/
     Display/               Clock, PrayerGrid, NextPrayer, ActivityBox, SilenceNotice,
@@ -73,7 +74,8 @@ src/
     ConfirmDialog/, ErrorBoundary/
   remote/                  The phone remote: TV-side hook, phone-side page, passcode hashing
   data/                    Bundled JSON — prayer times, narrations, names, config, profiles
-  lib/                     analytics.js, version.js, settingsBackup.js, swUpdate.js, profiles.js
+  lib/                     analytics.js, screenHealth.js, version.js, settingsBackup.js,
+                           swUpdate.js, profiles.js
   assets/scenery/          Background images (webp)
 scripts/convert-to-webp.mjs
 public/                    favicon, logo, og-image; silent.mp4 (webOS/Tizen keepalive),
@@ -230,6 +232,55 @@ refusals in a row) does a video take over, and it must meet Chromium's video wak
 and has no audio track. That fallback is **off by default** and only runs with `keepaliveVideo: true`, and the Ekrani
 panel shows what is holding the screen right now. webOS/Tizen keep the older tricks unchanged. Android TV's no-input auto power-off ignores
 every wake lock; that one is a TV setting (see the README), not something code can fix.
+
+### 9. Monitoring: Google Analytics counts, Sentry explains
+
+Nobody watches these screens, so the only way to learn that one froze, crashed or went dark is for
+it to say so. Two tools, two jobs:
+
+- **Google Analytics** (`lib/analytics.js`, property `G-76Y1SQYZC1`) answers *how many screens and
+  for how long*. `CONSENT_DEFAULT_GRANTED` is `true` on purpose: nothing in the app writes
+  `cookie-consent`, and with consent denied GA4 keeps cookieless pings out of every report,
+  Realtime included — the property showed "No data received" for months while screens ran daily.
+  Each TV now keeps one `_ga` client id, so active users ≈ screens. `logError()` sends GA4's
+  `exception` event (deduplicated 30 min, at most 20 an hour, so an error inside a 1-second
+  interval cannot flood it).
+- **Sentry** (`src/instrument.js`, org `rilind-kycyku`, project `mosque-screen-tv`) answers *why*.
+  It uses the **offline transport** (IndexedDB), so a TV that crashes without internet reports
+  later. No Session Replay: recording the DOM all day on weak TV hardware costs CPU and quota.
+  Tracing is 1.0 locally, 0.05 in production. The DSN is in the committed `.env.production` /
+  `.env.development` (a DSN is public by design); IP storage is turned off in the Sentry project.
+
+What reaches Sentry beyond uncaught errors:
+
+- **`ErrorBoundary`** sends what it catches, tagged with the nearest React component.
+- **`reportAndReload(reason)`** in `instrument.js` replaces the silent `window.location.reload()` of
+  the two *abnormal* self-heals — FPS under 25 for 15 s (`ngecje_fps`) and heap past 90%
+  (`memorie_kritike`). It reports, waits up to 2 s for the send, then reloads. The 6-hourly fresh
+  page and the update reload stay silent; they are routine. A new abnormal reload should go
+  through it too.
+- **`lib/screenHealth.js`** — a switched-off TV cannot report that it is off, so it is noticed on
+  the way back. A "still alive" stamp is written to `localStorage` (`screen-health`) every minute;
+  on the next start the gap is how long it was off, and whether `pagehide` recorded a clean exit
+  tells standby / app closed (`shutdown: normal`) from a power cut, killed browser or crash
+  (`e_papritur`). It also reports standby (page hidden > 15 min), internet outages (> 10 min, even
+  across a reload) and a refused Wake Lock (from `KeepAwake`). Thresholds are 15 min so the app's
+  own reloads never count. It runs on the TV only, never on `/remote`.
+
+Rules for these reports: **each kind has a fixed message** so Sentry groups it into one issue, and
+the variable parts go in tags (`kohezgjatja`, `nga`, `deri`, `mosque` = the linked `profileId` or
+`pa_profil`). They are sent with `captureEvent`, not `captureMessage` — the latter attaches a
+synthetic stack and Sentry then titles the issue after the calling function ("report").
+
+**Source maps** are uploaded by `@sentry/vite-plugin` (last in `vite.config.js`) only when
+`SENTRY_AUTH_TOKEN` is set — a Secret env var on Vercel, Production only, never in the repo
+(`.env.sentry-build-plugin` is gitignored for local use). It emits hidden maps, uploads them and
+deletes them from `dist/`; Workbox's own `sourcemap: false` keeps `sw.js.map` out too. The release
+name `mosque-screen-tv@<version>` must match in `instrument.js` and `vite.config.js`. Local builds
+without the token just print a warning.
+
+To read Sentry from a terminal: the `sentry` CLI (`sentry issue list rilind-kycyku/mosque-screen-tv
+--period 24h -f` — `-f` skips its cache).
 
 ## Releases
 
