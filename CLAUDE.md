@@ -74,7 +74,7 @@ src/
     ConfirmDialog/, ErrorBoundary/
   remote/                  The phone remote: TV-side hook, phone-side page, passcode hashing
   data/                    Bundled JSON — prayer times, narrations, names, config, profiles
-  lib/                     analytics.js, screenHealth.js, version.js, settingsBackup.js,
+  lib/                     analytics.js, screenHealth.js, isRealScreen.js, version.js, settingsBackup.js,
                            swUpdate.js, profiles.js
   assets/scenery/          Background images (webp)
 scripts/convert-to-webp.mjs
@@ -278,9 +278,15 @@ What reaches Sentry beyond uncaught errors:
   the way back. A "still alive" stamp is written to `localStorage` (`screen-health`) every minute;
   on the next start the gap is how long it was off, and whether `pagehide` recorded a clean exit
   tells standby / app closed (`shutdown: normal`) from a power cut, killed browser or crash
-  (`e_papritur`). It also reports standby (page hidden > 15 min), internet outages (> 10 min, even
+  (`e_papritur`). A page killed while already hidden never fires `pagehide`; the leftover `hiddenAt`
+  marks it `ne_sfond`, a normal exit. It also reports standby (page hidden > 15 min), internet outages (> 10 min, even
   across a reload) and a refused Wake Lock (from `KeepAwake`). Thresholds are 15 min so the app's
   own reloads never count. It runs on the TV only, never on `/remote`.
+
+The `screenHealth` and `reportAndReload` reports are sent by real screens only:
+`lib/isRealScreen.js` drops phones, localhost/dev, headless browsers and per-deployment Vercel URLs.
+It is an exclusion list on purpose, so a TV on an unknown domain still reports. Uncaught errors are
+not filtered.
 
 Rules for these reports: **each kind has a fixed message** so Sentry groups it into one issue, and
 the variable parts go in tags (`kohezgjatja`, `nga`, `deri`, `mosque` = the linked `profileId` or

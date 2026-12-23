@@ -15,6 +15,7 @@ dhe merge-commit-et e PR-ve nuk kanë ngritur version.
 
 | Versioni | Data | Commit | Përshkrimi |
 | --- | --- | --- | --- |
+| 1.23.1 | 2026-12-23 | _ky commit_ | Raportet në Sentry vijnë vetëm nga ekranet e vërteta (jo nga telefonat, localhost apo preview-t); faqja e mbyllur në sfond nuk raportohet më si ikje rryme; rifreskimet automatike kanë titull të lexueshëm |
 | 1.23.0 | 2026-12-20 | _ky commit_ | Orari i vetë xhamisë nga MyMosq: CSV-ja ngarkohet nga telefoni (Remote → Cilësimet → Vaktet), konvertohet aty dhe TV-ja e ruan si "Orari Im" — mbetet pas rifreskimit, pa internet dhe pas ikjes së rrymës |
 | 1.22.0 | 2026-12-20 | _ky commit_ | Monitorim i ekraneve: Google Analytics numëron vërtet ekranet aktive dhe gabimet; Sentry raporton crash-et, ngecjet, kur TV-ja u fik dhe u ndez (normalisht apo papritur), standby-in, mungesën e internetit dhe refuzimin e wake lock, me source maps për stack trace të lexueshëm |
 | 1.21.0 | 2026-12-19 | _ky commit_ | Profili i zgjedhur mbetet i lidhur: ndryshimet në `profiles.json` arrijnë vetë te TV-ja me versionin e ri, pa e zgjedhur sërish, dhe ruhet çdo gjë e ndryshuar me dorë; rifreskim edhe pa internet kur memoria kalon 90% |

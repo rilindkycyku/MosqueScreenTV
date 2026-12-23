@@ -9,6 +9,7 @@
 // recording the DOM all day costs CPU and quota for little gain.
 import * as Sentry from '@sentry/react';
 import { APP_VERSION } from './lib/version';
+import { isRealScreen } from './lib/isRealScreen';
 
 const DSN = import.meta.env.VITE_SENTRY_DSN;
 
@@ -47,10 +48,13 @@ export const reportAndReload = (reason, context = {}) => {
     if (reloading) return;
     reloading = true;
     const reload = () => window.location.reload();
-    if (!DSN) { reload(); return; }
+    if (!DSN || !isRealScreen()) { reload(); return; }
     try {
         const mem = performance && performance.memory;
-        Sentry.captureMessage(`Rifreskim automatik: ${reason}`, {
+        // captureEvent, not captureMessage: the latter attaches a synthetic
+        // stack and Sentry titled the issue "reportAndReload" instead.
+        Sentry.captureEvent({
+            message: `Rifreskim automatik: ${reason}`,
             level: 'warning',
             tags: { auto_reload: reason },
             contexts: {

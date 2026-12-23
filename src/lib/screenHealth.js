@@ -5,7 +5,11 @@
 // and on the next start the gap since that last write is how long it was off.
 // Whether the page had time to record a clean exit (`pagehide`) tells a TV
 // put in standby or an app that was closed apart from a power cut, a killed
-// browser or a crash.
+// browser or a crash. A page that was already hidden counts as a normal exit
+// too: browsers often kill a background page without ever firing `pagehide`,
+// and that used to be reported as a power cut.
+//
+// Only real screens report (lib/isRealScreen.js), not phones or previews.
 //
 // Reported to Sentry (src/instrument.js), with the offline transport, so a
 // TV that comes back without internet still delivers the report later.
@@ -13,6 +17,7 @@
 // readable title; the duration and the times go in tags (`kohezgjatja`,
 // `nga`, `deri`) and in the `screen_health` context.
 import * as Sentry from '@sentry/react';
+import { isRealScreen } from './isRealScreen';
 
 const KEY = 'screen-health';
 const ALIVE_EVERY_MS = 60 * 1000;
@@ -57,6 +62,7 @@ const mosqueTag = () => {
 };
 
 const report = (message, { kind, level = 'info', tags = {}, context = {} }) => {
+    if (!isRealScreen()) return;
     try {
         // captureEvent, not captureMessage: the SDK gives a message a
         // synthetic stack trace, and Sentry then titles the issue after the
@@ -82,17 +88,20 @@ export const startScreenHealth = () => {
     // 1. How long was the TV off, and how did it go off?
     if (prev.lastAlive) {
         const gap = now - prev.lastAlive;
-        const clean = !!prev.cleanExit;
+        // hiddenAt is cleared whenever the page is shown again, so one left
+        // over means the page was in the background when it ended.
+        const inBackground = !prev.cleanExit && !!prev.hiddenAt;
+        const clean = !!prev.cleanExit || inBackground;
         if (gap >= OFF_MIN_MS) {
             report(clean ? 'Ekrani u ndez pas fikjes (mbyllje normale)' : 'Ekrani u ndez pas fikjes së papritur (rrymë / crash)', {
                 kind: clean ? 'off_clean' : 'off_abrupt',
                 level: clean ? 'info' : 'warning',
-                tags: { shutdown: clean ? 'normal' : 'e_papritur', ...spanTags(prev.lastAlive, now) },
+                tags: { shutdown: inBackground ? 'ne_sfond' : clean ? 'normal' : 'e_papritur', ...spanTags(prev.lastAlive, now) },
                 context: {
                     off_minutes: Math.round(gap / 60000),
                     last_alive: new Date(prev.lastAlive).toISOString(),
                     back_on: new Date(now).toISOString(),
-                    shutdown: clean ? 'normal (standby / app closed)' : 'abrupt (power cut, browser killed or crash)',
+                    shutdown: inBackground ? 'normal (closed while in the background)' : clean ? 'normal (standby / app closed)' : 'abrupt (power cut, browser killed or crash)',
                     previous_uptime_minutes: prev.bootedAt ? Math.round((prev.lastAlive - prev.bootedAt) / 60000) : null,
                 },
             });
